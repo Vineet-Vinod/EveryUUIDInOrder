@@ -1,32 +1,40 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useState, useRef, useEffect } from "react";
 
 type ScrollbarProps = {
+  startNumRef: RefObject<bigint>,
   setStartNum: Dispatch<SetStateAction<bigint>>;
 };
 
-export default function Scrollbar({ setStartNum }: ScrollbarProps) {
+export default function Scrollbar({ startNumRef, setStartNum }: ScrollbarProps) {
   const [spaceHeight, setSpaceHeight] = useState(0);
 
   const scrollBarRef = useRef<HTMLDivElement>(null);
   const scrollHandleRef = useRef<HTMLDivElement>(null);
   const limit = BigInt("5316911983139663491615228241121378304");
+  const fifteen = BigInt("15");
 
   useEffect(() => {
     const scrollHandle = scrollHandleRef.current;
     if (!scrollHandle) return;
+    const scrollBar = scrollBarRef.current;
+    if (!scrollBar) return;
 
     const handleDrag = (e: MouseEvent) => {
       e.preventDefault();
-      if (!scrollBarRef.current) return;
 
-      const scrollBarRect = scrollBarRef.current.getBoundingClientRect();
+      const scrollBarRect = scrollBar.getBoundingClientRect();
+      const scrollHandleRect = scrollHandle.getBoundingClientRect();
       const newSpaceHeight = Math.min(
         Math.max(0, e.clientY - scrollBarRect.top),
         scrollBarRect.height - (scrollHandle?.offsetHeight || 0)
       );
 
-      setStartNum(limit * BigInt(Math.floor(newSpaceHeight)) / BigInt(Math.floor(scrollBarRect.height)));
+      let newStart = limit * BigInt(Math.floor(newSpaceHeight)) / BigInt(Math.floor(scrollBarRect.height - scrollHandleRect.height));
+      if (newStart > limit - fifteen)
+        newStart -= fifteen;
+
+      setStartNum(newStart);
       setSpaceHeight(newSpaceHeight);
     };
 
@@ -41,14 +49,30 @@ export default function Scrollbar({ setStartNum }: ScrollbarProps) {
       document.addEventListener("mouseup", clearDrag);
     };
 
+    const scrollWheelHandle = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        setStartNum(prevVal => prevVal >= fifteen ? prevVal - fifteen: BigInt("0"));
+      } else {
+        setStartNum(prevVal => prevVal + fifteen <= limit - fifteen ? prevVal + fifteen: limit - fifteen);
+      }
+
+      const scrollBarRect = scrollBar.getBoundingClientRect();
+      const scrollHandleRect = scrollHandle.getBoundingClientRect();
+      setSpaceHeight(Number(startNumRef.current * BigInt(Math.floor(scrollBarRect.height - scrollHandleRect.height)) / limit));
+    };
+
     scrollHandle.addEventListener("mousedown", handleMouseDown);
+
+    document.addEventListener("wheel", scrollWheelHandle, {passive: false});
 
     return () => {
       scrollHandle.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("mousemove", handleDrag);
       document.removeEventListener("mouseup", clearDrag);
+      document.removeEventListener("wheel", scrollWheelHandle);
     };
-  }, [setStartNum]);
+  }, []);
 
   return (
     <div

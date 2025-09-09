@@ -20,11 +20,11 @@ export default function UUID({startNum}: UUIDProps) {
   }
 
   return (
-    <div className="basis-99/100">
+    <div className="basis-99/100 flex flex-col items-center">
       {(() => {
         const rows = [];
         for (let i = 0; i < 15; i++) {
-          rows.push(<p key={i} className="text-3xl m-2"> {convertToUUID(startNum + BigInt(i))} </p>);
+          rows.push(<p key={i} className="text-3xl m-1"> {convertToUUID(startNum + BigInt(i))} </p>);
         }
         return rows;
       })()}
